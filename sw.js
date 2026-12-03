@@ -5,7 +5,7 @@
  *
  * Al publicar una versión nueva de la app, cambie VERSION para renovar la copia guardada.
  */
-const VERSION = 'sen-logics-v1';
+const VERSION = 'sen-logics-v2';
 const ARCHIVOS = [
   './',
   './index.html',
@@ -13,7 +13,8 @@ const ARCHIVOS = [
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/maskable-512.png',
-  './icons/apple-touch-icon.png'
+  './icons/apple-touch-icon.png',
+  './vendor/zxing.min.js'          // lector de códigos con la cámara (respaldo), disponible sin wifi
 ];
 
 self.addEventListener('install', e => {
@@ -55,7 +56,7 @@ self.addEventListener('fetch', e => {
     return;
   }
 
-  // Íconos y manifiesto: copia guardada primero
+  // Íconos, manifiesto y lector de la cámara: copia guardada primero
   e.respondWith(
     caches.match(req).then(r => r || fetch(req).then(resp => {
       if (resp && resp.ok) { const copia = resp.clone(); caches.open(VERSION).then(c => c.put(req, copia)); }
