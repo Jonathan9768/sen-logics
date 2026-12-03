@@ -596,6 +596,8 @@ body.oscuro .comp-nuevo .ic{color:#ff8a80}
 body.oscuro .lnk{color:#ff8a80}
 .acc-ficha{justify-content:flex-start;flex-wrap:wrap;margin-top:16px}
 .cam-btn svg{width:20px;height:20px}
+.scan-box .cam-scan{flex:none;height:52px;padding:0 14px;border-radius:12px}
+@media (max-width:760px){ .scan-box .cam-scan span{display:none} .scan-box .cam-scan{width:48px;padding:0;justify-content:center} }
 @media (min-width:761px){
   .tiles .tile:last-child:nth-child(3n+1){grid-column:2}
 }
@@ -720,7 +722,7 @@ body.oscuro .lnk{color:#ff8a80}
   <section class="vista" data-v="escanear">
     <div class="cab-vista">
       <button class="volver" data-ir="inicio" title="Volver al inicio"><i data-ico="atras"></i></button>
-      <div><h1>Escanear pallets</h1><p>Apunte la pistola a la tarja del pallet</p></div>
+      <div><h1>Escanear pallets</h1><p>Apunte la pistola a la tarja del pallet, o use la 📷 cámara de la tablet</p></div>
     </div>
     <p class="lbl-sec">Ingresar a</p>
     <div class="cams" id="cams"></div>
@@ -729,6 +731,7 @@ body.oscuro .lnk{color:#ff8a80}
       <input id="scan" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inputmode="text" data-pistola data-im="text"
              placeholder="Escanee la tarja (o escriba el folio y presione Enter)">
       <button class="kb-btn" data-teclado="scan" title="Escribir el folio con el teclado" aria-label="Abrir teclado"><i data-ico="teclado"></i></button>
+      <button class="btn sec cam-btn cam-scan" data-camara="escanear" title="Escanear con la cámara de la tablet" aria-label="Escanear con la cámara"><i data-ico="camara"></i><span>Cámara</span></button>
       <span class="estado-scan"><span class="dot"></span><span class="txt" id="estScan">LISTO</span></span>
     </div>
     <div class="regla">
@@ -944,7 +947,7 @@ body.oscuro .lnk{color:#ff8a80}
         <li>Al tocar un cupo puede vincular el pallet a un <b>comprador</b> (o crear uno nuevo ahí mismo). Cada comprador tiene su <b>color</b> en el mapa; toque su nombre arriba del mapa para ver solo sus pallets.</li>
         <li><b>Compradores</b>: registre “Comprador 1”, “Comprador 2”, etc. Desde cada tarjeta puede <b>vincular pallets</b>, verlos en una lista o en el mapa, cambiarle el nombre o el color, o eliminarlo (sus pallets quedan sin comprador).</li>
         <li><b>Buscar pallets → Varios · pedido</b>: aparecen todos los pallets en cámara. Toque los que necesita, o escanéelos uno tras otro (también puede pegar una lista de folios). Con la selección puede <b>asignarla a un comprador</b>, verla <b>en el mapa</b> o <b>copiar la ruta de retiro</b> ordenada por cámara, calle y cupo.</li>
-        <li><b>📷 Cámara</b> (en Buscar pallets): lee el código de barras de la tarja con la cámara de la tablet, sin pistola. En “Varios” lee un pallet tras otro hasta tocar <b>Listo</b>. La primera vez, Chrome pide permiso para usar la cámara.</li>
+        <li><b>📷 Cámara</b>: lee el código de barras de la tarja con la cámara de la tablet, sin pistola. En <b>Escanear pallets</b> registra la entrada o salida igual que la pistola, una tarja tras otra hasta tocar <b>Listo</b> (cada tarja se registra una sola vez por lectura, aunque siga frente a la cámara). En <b>Buscar pallets</b> busca el folio, o en “Varios” lo agrega al pedido. La primera vez, Chrome pide permiso para usar la cámara.</li>
         <li>Cuando un pallet <b>sale</b> de la cámara, su cupo queda <b>libre</b> automáticamente.</li>
         <li>En la tablet: toque las opciones con el dedo; deslice desde el borde izquierdo para abrir el menú y use el botón <b>atrás</b> para volver al inicio. Con la pistola conectada, el teclado en pantalla no se abre; toque <b>⌨</b> para escribir un folio a mano.</li>
         <li>La pistola funciona desde <b>cualquier pantalla</b>: si escanea fuera de “Escanear pallets”, la app va ahí sola. En <b>Buscar pallets</b>, el escaneo busca el folio (o lo agrega al pedido en “Varios”).</li>
@@ -1602,6 +1605,7 @@ function feedback(tipo, etiqueta, valor, detalle) {
   beep(tipo);
 }
 function error(msg) {
+  S.ultimoError = msg;
   if (S.vista === 'mapa') { toast(msg, 'err'); beep('err'); return; }
   if (S.vista !== 'escanear') irA('escanear');
   feedback('err', 'Atención', msg); toast(msg, 'err');
@@ -2130,7 +2134,7 @@ function enlazar() {
     estadoFoco();
     setTimeout(() => { if (!esCampo(document.activeElement)) enfocar(); }, 120);
   });
-  $('scanBox').addEventListener('click', enfocar);
+  $('scanBox').addEventListener('click', e => { if (!e.target.closest('[data-camara]')) enfocar(); });
 
   // La pistola funciona desde cualquier pantalla: si se escanea fuera de "Escanear", la app va ahí
   document.addEventListener('keydown', e => {
@@ -2178,7 +2182,7 @@ function enlazar() {
       else if (a === 'demo') usarDemo();
       return;
     }
-    if (S.vista === 'escanear' && !modalAbierto() && !e.target.closest('input,select,textarea,label')) setTimeout(enfocar, 0);
+    if (S.vista === 'escanear' && !modalAbierto() && !e.target.closest('input,select,textarea,label,[data-camara]')) setTimeout(enfocar, 0);
   });
 
   $('btnMenu').addEventListener('click', () => lateralAbierto() ? cerrarLateral() : abrirLateral());
@@ -3340,13 +3344,15 @@ function manejarLectura(cods) {
   Cam.ultimo = cod; Cam.ultimoTs = t;
   const opts = Cam.opts;
   const r = (opts && opts.alLeer(cod)) || { ok: true };
-  beep(r.ok === false ? 'err' : 'ok');
-  const m = $('camMarco');
-  m.className = 'cam-marco'; void m.offsetWidth; m.className = 'cam-marco ' + (r.ok === false ? 'mal' : 'bien');
+  if (!r.repetido) {                                        // una tarja ya atendida no vuelve a sonar
+    if (!opts.silencio) beep(r.ok === false ? 'err' : 'ok');  // Escanear usa los pitidos de entrada/salida
+    const m = $('camMarco');
+    m.className = 'cam-marco'; void m.offsetWidth; m.className = 'cam-marco ' + (r.ok === false ? 'mal' : 'bien');
+  }
   if (opts && opts.continuo) {
-    if (r.ok !== false && r.nuevo !== false) Cam.n++;
+    if (r.ok !== false && r.nuevo !== false && !r.repetido) Cam.n++;
     $('camUlt').innerHTML = (r.ok === false ? '<span class="cu-mal">⚠ ' : '<span class="cu-bien">✓ ') + '<b>' + esc(cod) + '</b> ' + esc(r.msg || '') + '</span>' +
-      '<span class="cu-n">' + Cam.n + ' leído(s)</span>';
+      '<span class="cu-n">' + Cam.n + ' ' + (opts.etiqueta || 'leído(s)') + '</span>';
   } else setTimeout(cerrarCamara, 250);
 }
 
@@ -3368,8 +3374,35 @@ async function alternarLinterna() {
   catch (e) { toast('Esta cámara no permite encender la linterna.', 'warn'); }
 }
 
+/**
+ * Botón 📷 de Escanear pallets: cada tarja leída registra el movimiento, igual que la pistola
+ * (1ª lectura ENTRA a la cámara elegida, 2ª SALE). Una tarja que sigue frente a la cámara
+ * se atiende UNA sola vez por lectura: así nunca se marca una salida por quedarse apuntando.
+ */
+function camaraEscanear() {
+  if (!S.operador) { abrirOperador(); toast('Ingrese su nombre antes de escanear.', 'warn'); return; }
+  if (!S.camara) { error('Elija una cámara antes de escanear.'); return; }
+  const atendidos = new Map();                    // folio → resultado mostrado
+  abrirCamara({
+    titulo: 'Escanear con la cámara · ingresos a ' + S.camara, continuo: true, silencio: true, etiqueta: 'registrado(s)',
+    alLeer: cod => {
+      const k = clave(cod);
+      if (atendidos.has(k)) return Object.assign({}, atendidos.get(k), { repetido: true });
+      S.ultimoError = '';
+      const reg = procesar(cod);
+      const r = reg
+        ? { ok: true, nuevo: true, msg: reg.movimiento === INGRESO ? '▶ ENTRA a ' + reg.camara : '◀ SALE de ' + reg.camara }
+        : { ok: false, msg: S.ultimoError || 'no se registró' };
+      atendidos.set(k, r);
+      return r;
+    },
+    alCerrar: n => { if (n) toast('✓ ' + n + ' movimiento(s) registrados con la cámara', 'ok'); setTimeout(enfocar, 60); }
+  });
+}
+
 /** Botón 📷 de Buscar pallets. */
 function camaraBuscar(modo) {
+  if (modo === 'escanear') { camaraEscanear(); return; }
   if (modo === 'varios') {
     abrirCamara({
       titulo: S.multi.paraComp ? 'Leer pallets para el comprador' : 'Leer pallets para el pedido', continuo: true,
@@ -3389,7 +3422,10 @@ function enlazarCamara() {
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-camara]');
     if (b) { camaraBuscar(b.getAttribute('data-camara')); return; }
-    if (e.target.closest('[data-camcerrar]')) { cerrarCamara(); setTimeout(() => { if (S.vista === 'buscar' && (!TACTIL || S.pref.pistola)) campoBuscar().focus(); }, 50); }
+    if (e.target.closest('[data-camcerrar]')) {
+      cerrarCamara();
+      setTimeout(() => { if (S.vista === 'buscar' && (!TACTIL || S.pref.pistola)) campoBuscar().focus(); else if (S.vista === 'escanear') enfocar(); }, 50);
+    }
   });
   $('camLinterna').addEventListener('click', alternarLinterna);
 }
